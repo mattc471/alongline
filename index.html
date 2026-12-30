@@ -271,6 +271,9 @@ textarea{resize:none;overflow:hidden;line-height:1.5}
 .down a{text-decoration:none}
 .down a:hover{text-decoration:underline}
 .down span{color:var(--soft);font-size:15px}
+.down em{display:block;font-style:normal;font-size:14px;line-height:1.4;color:var(--soft);margin-top:2px}
+.down em.maybe{color:var(--gold)}
+.read .how{margin:-6px 0 14px}
 .next{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;padding-block:0 44px}
 .next a{font:400 21px/1.2 var(--show);text-underline-offset:4px;padding-block:10px}
 .edit{display:grid;grid-template-columns:1fr;gap:14px;max-width:62ch}
@@ -581,7 +584,7 @@ function facts(){
 const SRC=/\s*(Sources?|Every link [^:]{0,80}|The line through Mercy [^:]{0,80}):\s*([\s\S]+?)\s*$/,told=p=>String(p?.notes||'').replace(SRC,(m,a)=>/^S/.test(a)?'':'\n\n'+a+'.').trim();
 const sourcesOf=p=>{const m=String(p?.notes||'').match(SRC);return m?m[2].replace(/\.$/,'').split(/;\s*/).map(x=>x.trim()).filter(Boolean):[]};
 const LOOSE=/^(Matt|FamilySearch tree|Find a Grave index|WeRelate|habitant\.org|family email.*)$/i;
-const KINDS=[['ss','Social Security',/social security/i],['news','Newspapers',/obituar|yearbook/i],['ship','Ship lists',/passenger list|arrival/i],['citizen','Citizenship papers',/declaration/i],['draft','Draft cards',/draft card/i],['census','Censuses',/census/i],['town','Directories',/director|resident list/i],['birth','Births and baptisms',/birth|baptis/i],['marriage','Marriages',/marriage/i],['court','Wills and court files',/probate|wills|guardian/i],['death','Deaths and burials',/death|cemetery/i],['church','Church books',/parish register|church records/i],['book','Books',/./]];
+const KINDS=[['ss','Social Security',/social security/i],['news','Newspapers',/obituar|yearbook/i],['ship','Ship lists',/passenger list|arrival/i],['citizen','Citizenship papers',/declaration/i],['draft','Draft cards',/draft card/i],['census','Censuses',/census/i],['town','Directories',/director|resident list/i],['birth','Births and baptisms',/birth|baptis/i],['marriage','Marriages',/marriage/i],['court','Wills and court files',/probate|wills|guardian/i],['land','Deeds',/\bdeeds?\b/i],['death','Deaths and burials',/death|cemetery/i],['church','Church books',/parish register|church records/i],['book','Books',/./]];
 const kindOf=t=>LOOSE.test(t)?'':KINDS.find(k=>k[2].test(t))[0];
 const allTales=()=>rawTales().filter(t=>lit(t.who[0]||1));
 function rawTales(){
@@ -940,8 +943,8 @@ const NOTE={8:'epifanio',9:'demella',10:'haynes',11:'girouard',12:'brennan',13:'
 const FAMS={8:['Creonte','Sassinoro, Italy'],9:['DeMella','Morcone, Italy'],10:['Filteau','Saint-Nicolas, Quebec'],11:['Courtemanche','Saint-Damase, Quebec'],12:['Brennan','County Mayo, Ireland'],13:['Charles','County Mayo, Ireland'],14:['Stone','Maine and Rhode Island'],15:['Stillman','Vermont and Minnesota']};
 function home(){
   const f=facts(),L=f.list.filter(x=>lit(x.n)),q=SIDES[side].half,B=loaded?n=>num(n):()=>'…';
-  const may=[29854,29855,14927,32566,16283].filter(n=>lit(n)&&slot.has(n)).length,first=Math.min(...L.map(x=>yr(x.p.born)||9999)),lands=new Set(L.map(x=>land(x.p)).filter(Boolean));
-  $('nums').replaceChildren(h('dl',{},[[B(L.length),'ancestors found'],[B(f.deep[q]),'generations back'],[loaded?first:'…','earliest birth year'],[num(Math.round(FACTS.crossed[group()]/10)*10),'or so crossed the Atlantic'],may?[may,'were on the Mayflower']:[2,'were taken captive']].map(([a,b])=>h('div',{},h('dt',{text:a}),h('dd',{text:b})))));
+  const may=[29854,29855,14927,32566,16283,15046,15047,30094,30095].filter(n=>lit(n)&&slot.has(n)).length,first=Math.min(...L.map(x=>yr(x.p.born)||9999)),lands=new Set(L.map(x=>land(x.p)).filter(Boolean));
+  $('nums').replaceChildren(h('dl',{},[[B(L.length),'ancestors found'],[B(f.deep[q]),'generations back'],[loaded?first:'…','earliest birth year'],[num(Math.round(FACTS.crossed[group()]/10)*10),'or so crossed the Atlantic'],may?[may,'were on the Mayflower']:[3,'were taken captive']].map(([a,b])=>h('div',{},h('dt',{text:a}),h('dd',{text:b})))));
   const T=allTales(),S=SIDES[side];
   $('famhead').textContent=q?'Four families':'Eight families';$('famsay').textContent=q?'One for each great-grandparent on this side. Tap one to put them at the center of the tree.':'One for each great-grandparent, four on each side. Tap one to put them at the center of the tree.';
   $('pickhead').textContent=q?`You’re on ${S.tab}’s branch`:'Pick your branch';$('picksay').textContent=q?`This is the ${q===3?'Brennan':'Creonte'} half of the tree. The other half is empty until someone fills it in.`:'This one starts with Peg and Joe’s kids. It can start somewhere else in the family instead.';$('pickgo').textContent=q?'Pick a different one':'Pick your branch';
@@ -961,7 +964,7 @@ function home(){
 const chart=$('chart'),hist=$('hist'),when=$('when');
 const MODES={all:{tab:'Everyone',a:1550,b:1975},close:{tab:'Closest 100',a:1790,b:1975}};
 const EVENTS={
-  all:[[1617,'Louis Hébert’s family moves to Quebec','quebec',2],[1620,'Isaac Allerton and Stephen Hopkins sail on the Mayflower','plymouth',3],[1636,'Roger Williams founds Providence','providence',3],[1650,'Anne Bradstreet’s poems come out in London','london',3],[1677,'François Freschet leaves the Île de Ré','re',2],[1696,'Jonathan Haynes, 12, is taken from Haverhill','haverhill',2],[1755,'The British start expelling the Acadians','beaubassin',2],[1776,'Elisha Ticknor marches to Ticonderoga','ticonderoga',3],[1858,'The Ruggs are in Minnesota before it’s a state','austin',3],[1910,'Pellegrino and Pellegrina land in Boston','boston',2],[1914,'Michael Brennan and Helen Charles leave Mayo','claremorris',3]],
+  all:[[1617,'Louis Hébert’s family moves to Quebec','quebec',2],[1620,'Allerton, Hopkins and Howland sail on the Mayflower','plymouth',3],[1636,'Roger Williams founds Providence','providence',3],[1645,'Guillaume Couture comes back to make peace','quebec',2],[1650,'Anne Bradstreet’s poems come out in London','london',3],[1677,'François Freschet leaves the Île de Ré','re',2],[1696,'Jonathan Haynes, 12, is taken from Haverhill','haverhill',2],[1755,'The British start expelling the Acadians','beaubassin',2],[1776,'Elisha Ticknor marches to Ticonderoga','ticonderoga',3],[1858,'The Ruggs are in Minnesota before it’s a state','austin',3],[1910,'Pellegrino and Pellegrina land in Boston','boston',2],[1914,'Michael Brennan and Helen Charles leave Mayo','claremorris',3]],
   close:[[1816,'Epifanio, the first Creonte, is born in Sassinoro','sassinoro',2],[1845,'The famine starts in Ireland','claremorris',3],[1858,'The Ruggs are in Minnesota before it’s a state','austin',3],[1874,'Nazaire and Josephine have to marry twice','nicolas',2],[1901,'Joseph DeMella lands in New York','newyork',2],[1907,'The cartoonist marries the proofreader','freeport',3],[1910,'Pellegrino and Pellegrina land in Boston','boston',2],[1914,'Michael Brennan and Helen Charles leave Mayo','claremorris',3],[1915,'Nicolina lands, and marries Joseph three days later','newyork',2],[1919,'The Filteaus get to Lawrence','lawrence',2],[1929,'Michael and Helen marry in Troy','troy',3],[1942,'The Brennans and the Stones both live in Schenectady','schenectady',3]]};
 const M={mode:'all',y:1550,t:0,on:false,reg:0,cam:null,to:null,land:null,line:null,near:[],spots:[]};
 let plan=[],mapBusy=null;
@@ -1078,7 +1081,7 @@ async function mapView(m){ // m: where to start, or nothing for the beginning
 /* ---------- stories ---------- */
 let taleId='',taleEdit=false,typed=false,warned=false,draft=null;
 const born=t=>{const p=person(t.who[0]);return t.uncle?t.dates[0]?.[0]||9999:yr(p?.born)||t.dates[0]?.[0]||9999};
-const years=t=>t.uncle?'born about 1860':span(person(t.who[0]));
+const years=t=>t.uncle?t.years||'born about 1860':span(person(t.who[0]));
 const kin=t=>t.who.length?t.uncle?uncle(t.who[0]):rel(t.who[0]):'';
 const SCENE=k=>{const sea=k!=='wheel';return s('svg',{viewBox:'0 0 640 420',preserveAspectRatio:'xMidYMid slice','aria-hidden':'true'},
   s('rect',{width:640,height:420,fill:'#5d2342'}),s('rect',{y:150,width:640,height:180,fill:'#8a3650'}),s('rect',{y:232,width:640,height:90,fill:'#c45d5e'}),s('circle',{cx:392,cy:268,r:128,fill:'#f7b487'}),
@@ -1111,8 +1114,8 @@ function story(){
       h('p',{class:'row',css:'margin-top:22px'},copyLink('story-'+t.id),canWrite&&ready?h('button',{type:'button',text:'Edit this story',onclick:()=>{taleEdit=true;story();scrollTo(0,0)}}):null)),
      h('div',{},
       t.dates.length?h('section',{},h('h3',{text:'What happened when'}),h('ol',{class:'dates'},t.dates.map(([y,x])=>h('li',{},h('b',{text:y}),h('span',{text:x}))))):null,
-      stops.length>1?h('section',{},h('h3',{text:`The line down to ${end}`}),h('ol',{class:'down'},stops.map(m=>h('li',{css:`--c:${m<2?'#f6f4f5':hue(m)}`},m<2?h('b',{text:end}):h('a',{href:'#person-'+m,text:short(m)||'?'}),m>1&&span(person(m))?h('span',{text:' '+span(person(m))}):null)))):null,
-      t.uncle?h('section',{},h('h3',{text:'How he fits in'}),h('p',{},'His brother ',h('a',{href:'#person-'+n,text:short(n)}),` is the direct ancestor, which makes Modestino a ${uncle(n).toLowerCase()}.`)):null,
+      stops.length>1?h('section',{},h('h3',{text:`The line down to ${end}`}),t.proof?h('p',{class:'fine how',text:'Under each name: how we know they belong to the one above.'}):null,h('ol',{class:'down'},stops.map(m=>h('li',{css:`--c:${m<2?'#f6f4f5':hue(m)}`},m<2?h('b',{text:end}):h('a',{href:'#person-'+m,text:short(m)||'?'}),m>1&&span(person(m))?h('span',{text:' '+span(person(m))}):null,t.proof?.[m]&&!person(m)?.living?h('em',{class:/^Likely/.test(t.proof[m])?'maybe':null,text:t.proof[m]}):null)))):null,
+      t.uncle?h('section',{},h('h3',{text:'How he fits in'}),h('p',{},'His brother ',h('a',{href:'#person-'+n,text:short(n)}),` is the direct ancestor, which makes ${t.first||'Modestino'} a ${uncle(n).toLowerCase()}.`)):null,
       t.sources.length?h('section',{},h('h3',{text:'Where this comes from'}),sourceList(t.sources)):null)),
     h('div',{class:'gut next'},all[i-1]?h('a',{href:'#story-'+all[i-1].id,text:'‹ '+all[i-1].title}):h('span'),all[i+1]?h('a',{href:'#story-'+all[i+1].id,text:all[i+1].title+' ›'}):null));
 }
