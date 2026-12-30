@@ -515,7 +515,7 @@ const calm=matchMedia('(prefers-reduced-motion:reduce)').matches,num=n=>n.toLoca
 
 /* ---------- the family ----------
    Everyone has a number: 1 is Matt, the father of n is 2n and the mother 2n+1.
-   T is tree.json, one row per person: [FamilySearch id,name,born,died,0 no record|1 has records|2 checked,father row,mother row,birthplace,notes] */
+   T is tree.json, one row per person: [FamilySearch id,name,born,died,0 no record|1 has records|2 checked|3 above a disputed link,father row,mother row,birthplace,notes] */
 const K=7,N=2**K,F=['name','born','died','place','notes'];
 const COL={1:'#f6f4f5',2:'#f59c66',3:'#8fc4ba',4:'#f5b04d',5:'#f5899a',6:'#78c1e7',7:'#a4cb89'},LINES={4:'Creonte',5:'Filteau',6:'Brennan',7:'Stone'};
 // each branch is one couple's kids. half: which side of this tree is theirs (0 both, 2 Creonte, 3 Brennan); flip: that parent sits in the other parent's spot
@@ -526,12 +526,14 @@ let T=[],slot=new Map(),by=[],times=new Map(),base={},docs={},tales=[],taleDocs=
 let db=null,assets=null,mineRef=null,canWrite=false,ready=false,loaded=false,side='peg',memo=null;
 try{side=localStorage.getItem('side')||side}catch{}
 if(!(side in SIDES))side=HOME;
-const gen=n=>31-Math.clz32(n),up=(n,g)=>{const d=gen(n)-g;return d<0?0:n>>d};
+// the oldest people have numbers past what >> can hold, so these divide instead
+const below=(n,d)=>Math.floor(n/2**d),gen=n=>n<2**32?31-Math.clz32(n):32+gen(below(n,32)),up=(n,g)=>{const d=gen(n)-g;return d<0?0:below(n,d)};
+const maybe=n=>n>63&&slot.has(n)&&row(n)[4]===3; // above the one disputed link in the line to Louis VIII
 const half=n=>up(n,1),lineOf=n=>up(n,2),fam=n=>up(n,3);
 const lit=n=>!SIDES[side].half||n<2||half(n)===SIDES[side].half;
 const endOf=n=>SIDES[side].end; // who the line runs down to
 const hue=n=>COL[up(n,2)||n]||COL[1];
-const row=n=>T[slot.get(n)],key=n=>n<N||!slot.has(n)?'p'+n:'x'+row(n)[0];
+const row=n=>T[slot.get(n)],key=n=>n<N||!slot.has(n)?'p'+n:'x'+(row(n)[0]||'row'+slot.get(n));
 const cache=new Map();
 function person(n){
   if(!lit(n))return null; // the half this branch doesn't share
@@ -559,7 +561,7 @@ function index(){
   by.forEach(a=>a.sort((x,y)=>x-y));
 }
 const same=n=>n>63&&slot.has(n)?slot.get(n):'p'+n;
-const EURO=new Set(['France','England','Ireland','Italy','Scotland','Wales','Germany','Switzerland','Belgium','Netherlands','Denmark']);
+const EURO=new Set(['France','England','Ireland','Italy','Scotland','Wales','Germany','Switzerland','Belgium','Netherlands','Denmark','Spain']);
 function land(p){
   const c=String(p?.place||'').split(',').pop().trim();
   return !c?'':c==='Netherlands'?'The Netherlands':EURO.has(c)?c:['New France','Canada','Quebec'].includes(c)?'Quebec and Canada':c==='Colonial America'?'The American colonies':'United States';
@@ -571,7 +573,7 @@ function facts(){
   const add=n=>{
     const p=person(n);if(!p||!String(p.name||'').trim())return;const k=same(n),f=fam(n);
     if(!seen.has(k))seen.set(k,{n,p});
-    if(f){fams[f].who.add(k);const y=yr(p.born);if(y&&y<fams[f].y)fams[f].y=y}
+    if(f){fams[f].who.add(k);const y=yr(p.born);if(y&&y<fams[f].y&&!maybe(n))fams[f].y=y}
   };
   for(let n=2;n<N;n++)add(n);
   for(const a of by.slice(K))if(a)a.forEach(add);
@@ -583,8 +585,8 @@ function facts(){
 // notes end with “Sources: a; b.”, or with a line like “Every link is in print: a; b.”
 const SRC=/\s*(Sources?|Every link [^:]{0,80}|The line through Mercy [^:]{0,80}):\s*([\s\S]+?)\s*$/,told=p=>String(p?.notes||'').replace(SRC,(m,a)=>/^S/.test(a)?'':'\n\n'+a+'.').trim();
 const sourcesOf=p=>{const m=String(p?.notes||'').match(SRC);return m?m[2].replace(/\.$/,'').split(/;\s*/).map(x=>x.trim()).filter(Boolean):[]};
-const LOOSE=/^(Matt|FamilySearch tree|Find a Grave index|WeRelate|habitant\.org|family email.*)$/i;
-const KINDS=[['ss','Social Security',/social security/i],['news','Newspapers',/obituar|yearbook/i],['ship','Ship lists',/passenger list|arrival/i],['citizen','Citizenship papers',/declaration/i],['draft','Draft cards',/draft card/i],['census','Censuses',/census/i],['town','Directories',/director|resident list/i],['birth','Births and baptisms',/birth|baptis/i],['marriage','Marriages',/marriage/i],['court','Wills and court files',/probate|wills|guardian/i],['land','Deeds',/\bdeeds?\b/i],['death','Deaths and burials',/death|cemetery/i],['church','Church books',/parish register|church records/i],['book','Books',/./]];
+const LOOSE=/^(Matt|FamilySearch tree|Find a Grave index|WeRelate|habitant\.org|Wikipedia|family email.*)$/i;
+const KINDS=[['ss','Social Security',/social security/i],['news','Newspapers',/obituar|yearbook/i],['ship','Ship lists',/passenger list|arrival/i],['citizen','Citizenship papers',/declaration/i],['draft','Draft cards',/draft card/i],['census','Censuses',/census/i],['town','Directories',/director|resident list/i],['birth','Births and baptisms',/birth|baptis/i],['marriage','Marriages',/marriage/i],['court','Wills and court files',/probate|wills|guardian|court judgment/i],['land','Deeds',/\bdeeds?\b/i],['death','Deaths and burials',/death|cemetery/i],['church','Church books',/parish register|church records/i],['book','Books',/./]];
 const kindOf=t=>LOOSE.test(t)?'':KINDS.find(k=>k[2].test(t))[0];
 const allTales=()=>rawTales().filter(t=>lit(t.who[0]||1));
 function rawTales(){
@@ -642,11 +644,11 @@ function photoSpot(n,k,who){
 }
 
 /* ---------- the tree ---------- */
-const fan=$('fan'),R=[0,150,335,540,750,975,1205,1450],SIZE=[40,50,46,42,36,36,27],H0=1460,HB=13;
+const fan=$('fan'),R=[0,150,335,540,750,975,1205,1450],SIZE=[40,50,46,42,36,36,27],H0=1460,HB=13,RINGS=10,edge=()=>Math.min(by.length,K+RINGS); // the chart and the sun have room for ten rings of rays
 const IDS={8:'L26W-MJ4',9:'L26W-MGC',10:'L2P6-VCW',11:'GFJH-M8W',12:'21TW-JXS',13:'GMP8-218',14:'G7MV-JNP',16:'L26W-M1M',17:'L26W-9SQ',18:'G3PS-MKY',19:'L26W-9GQ',20:'L2P6-XJ1',21:'L2P6-X34',22:'GFJH-73L',23:'GFJH-SYY',24:'KFF2-K26',25:'9NK8-FWW',26:'L25W-K3K',27:'L25W-V1J',28:'G7MV-5L5',29:'LTGL-363',30:'LTRB-N3K',31:'9WJF-98G',64:'LYR3-X5D',65:'LYR3-45H'};
 let root=1,sel=0,dirty=false,editing=false,z=1,moved=false;
 const at=j=>{const c=2**gen(j);return root*c+j-c};                    // wedge j of the chart -> person number
-const seat=n=>{const d=gen(n)-gen(root);return d>=0&&d<K&&n>>d===root?n-root*2**d+2**d:0}; // and back (0: not on the chart)
+const seat=n=>{const d=gen(n)-gen(root);return d>=0&&d<K&&below(n,d)===root?n-root*2**d+2**d:0}; // and back (0: not on the chart)
 // colors always mean a side of the family; deeper centers get four shades of their own side's color
 const tint=j=>{
   if(root<4)return hue(at(j));if(j===1)return COL[1];
@@ -725,7 +727,7 @@ function runs(g,lo,c,put){
 }
 function rays(){
   halo.replaceChildren();const g0=gen(root);
-  for(let g=K;g+g0<by.length;g++){
+  for(let g=K;g<K+RINGS&&g+g0<by.length;g++){
     const c=2**g,lo=root*c,r0=H0+(g-K)*HB,r1=r0+HB-1.5,P={};
     runs(g+g0,lo,c,q=>{
       let a=(q.a-lo)/c*Math.PI,b=(q.b+1-lo)/c*Math.PI;const m=(a+b)/2,w=.9/r0;
@@ -737,7 +739,7 @@ function rays(){
 }
 function draw(){
   for(let j=1;j<N;j++){
-    const n=at(j),{G,g,base,str,t}=W[j],p=person(n),nm=n===1?SIDES[side].end:name(n),far=j>1&&!nm&&!name(n>>1)&&!blank(n);
+    const n=at(j),{G,g,base,str,t}=W[j],p=person(n),nm=n===1?SIDES[side].end:name(n),far=j>1&&!nm&&!name(below(n,1))&&!blank(n);
     g.style.display=far?'none':'';if(far)continue; // nothing to show for the parents of someone unknown
     g.style.opacity=glow(n);
     base.style.fill=blank(n)?'#5a4152':nm?tint(j):`color-mix(in srgb, ${tint(j)} 26%, #37152d)`;
@@ -756,14 +758,14 @@ function draw(){
 }
 // the line of people from an ancestor down to today
 function trail(n){
-  const out=[];for(let d=0;d<=gen(n);d++)out.push(n>>d);return out;
+  const out=[];for(let d=0;d<=gen(n);d++)out.push(below(n,d));return out;
 }
 function info(){
   const n=sel,p=person(n),r=n>=N&&row(n),c=$('card'),k=times.get(slot.get(n))||0,t=taleOf(n),src=sourcesOf(p),id=p?.living?null:n<32?IDS[n]:row(n)?.[0],secret=mine[key(n)];
   $('panel').style.setProperty('--c',hue(n));$('ptitle').textContent=n>1?rel(n):'In the middle';
   if(n===1){c.replaceChildren(h('h3',{text:SIDES[side].end}),h('p',{class:'txt',text:{matt:'The top half is the Creonte side. The bottom half is the Brennan side.',brennan:'The bottom half is the Brennan side. The top half is your other side, and it’s empty for now.',creonte:'The top half is the Creonte side. The bottom half is your other side, and it’s empty for now.'}[group()]}),SIDES[side].half?h('p',{css:'margin-top:16px'},otherSide()):null,h('p',{css:'margin-top:12px'},h('button',{type:'button',text:'Pick a different branch',onclick:pick})));return acts()}
   if(!lit(n)){$('panel').style.setProperty('--c','#fbeef4');c.replaceChildren(h('h3',{text:'Your other side'}),h('p',{class:'txt',text:'Nobody has filled this side in yet. If you know your other grandparents’ names, send them to Matt. Birthdays and hometowns help a lot, even rough ones. That’s enough to start looking.'}),h('p',{css:'margin-top:16px'},otherSide()));return acts()}
-  const how=!r||docs[key(n)]?'':['From FamilySearch’s shared tree, with no record attached. It’s a lead, not a fact.','From FamilySearch’s shared tree, which has records attached. Not checked one by one.','Checked: named in a record or a printed family history.'][r[4]];
+  const how=!r||docs[key(n)]?'':['From FamilySearch’s shared tree, with no record attached. It’s a lead, not a fact.','From FamilySearch’s shared tree, which has records attached. Not checked one by one.','Checked: named in a record or a printed family history.','In the printed royal genealogies. What’s disputed is a link further down: whether François de Joyeuse was really the count’s son.'][r[4]];
   const line=h('p',{class:'path'});if(gen(n)>1)trail(n).reverse().forEach((m,i,a)=>{const last=i===a.length-1,nm=m===1?endOf(n):short(m)||'?';line.append(last||m===1?h('b',{text:nm}):h('button',{type:'button',text:nm,onclick:()=>meet(m)}),last?'':' › ')});
   const folks=[2*n,2*n+1].filter(m=>name(m)),here=now();
   c.replaceChildren(...[
@@ -779,7 +781,7 @@ function info(){
     folks.length?h('h4',{text:'Parents'}):null,folks.length?h('div',{class:'kin'},folks.map(m=>h('button',{type:'button',css:`--c:${hue(m)}`,onclick:()=>meet(m)},h('span',{text:m%2?'Mother':'Father'}),short(m)))):null,
     gen(n)>1?h('h4',{text:'The line'}):null,gen(n)>1?line:null,
     src.length?h('h4',{text:'Where this comes from'}):null,src.length?sourceList(src,key(n)):null,
-    id?h('p',{class:'fine',css:'margin-top:14px'},h('a',{href:'https://www.familysearch.org/tree/person/details/'+id,target:'_blank',rel:'noopener',text:'FamilySearch page'})):null,
+    /^\w{4}-\w{3}$/.test(id||'')?h('p',{class:'fine',css:'margin-top:14px'},h('a',{href:'https://www.familysearch.org/tree/person/details/'+id,target:'_blank',rel:'noopener',text:'FamilySearch page'})):null,
     p&&!p.living&&name(n)&&!(yr(p.died)>1845||yr(p.born)>1820||pics([key(n)],'photo').length)?photoSpot(n,[key(n)],name(n)):null
     ,canWrite&&ready&&n>1&&name(n)&&!p.living&&!t?h('p',{css:'margin-top:12px'},h('button',{type:'button',text:'Write their story',onclick:()=>newTale(n)})):null
   ].filter(Boolean));
@@ -883,7 +885,7 @@ function sunParts(){
   for(let g=1;g<K;g++)for(let n=2**g;n<2**(g+1);n++)if(name(n)){
     const v=(n*37%11)/11,c=hue(n);out.push({g,a:n/2**g-1,b:(n+1)/2**g-1,q:half(n),c:v<.45?mix(c,'#ffffff',(.45-v)*.5):mix(c,'#6b1f45',(v-.45)*.32)});
   }
-  for(let g=K;g<by.length;g++)runs(g,2**g,2**g,r=>out.push({g,a:r.a/2**g-1,b:(r.b+1)/2**g-1,q:half(r.a),c:COL[r.l],w:r.weak}));
+  for(let g=K;g<edge();g++)runs(g,2**g,2**g,r=>out.push({g,a:r.a/2**g-1,b:(r.b+1)/2**g-1,q:half(r.a),c:COL[r.l],w:r.weak}));
   return loaded?sun=out:out;
 }
 const sea=$('dusk');let still=null,HZ=0,DH=0,DW=0,DP=1,tick=0;
@@ -901,7 +903,7 @@ function dusk(){
   // the sun: named rings inside, one thin ring for every generation past that
   c.save();c.translate(cx,hz);
   c.fillStyle='#3a1430';c.beginPath();c.arc(0,0,Z*.705,Math.PI,0);c.fill();
-  const far=Math.max(1,by.length-K),rad=g=>g<=K?R[g]/1450*.7:.7+(g-K)/far*.3;
+  const far=Math.max(1,edge()-K),rad=g=>g<=K?R[g]/1450*.7:.7+(g-K)/far*.3;
   for(const q of sunParts()){
     if(SIDES[side].half&&q.q!==SIDES[side].half)continue;
     const a=Math.PI*(1+q.a),b=Math.PI*(1+q.b),r0=rad(q.g)*Z,r1=rad(q.g+1)*Z,on=!SIDES[side].half||q.q===SIDES[side].half;
@@ -943,15 +945,15 @@ const NOTE={8:'epifanio',9:'demella',10:'haynes',11:'girouard',12:'brennan',13:'
 const FAMS={8:['Creonte','Sassinoro, Italy'],9:['DeMella','Morcone, Italy'],10:['Filteau','Saint-Nicolas, Quebec'],11:['Courtemanche','Saint-Damase, Quebec'],12:['Brennan','County Mayo, Ireland'],13:['Charles','County Mayo, Ireland'],14:['Stone','Maine and Rhode Island'],15:['Stillman','Vermont and Minnesota']};
 function home(){
   const f=facts(),L=f.list.filter(x=>lit(x.n)),q=SIDES[side].half,B=loaded?n=>num(n):()=>'…';
-  const may=[29854,29855,14927,32566,16283,15046,15047,30094,30095].filter(n=>lit(n)&&slot.has(n)).length,first=Math.min(...L.map(x=>yr(x.p.born)||9999)),lands=new Set(L.map(x=>land(x.p)).filter(Boolean));
-  $('nums').replaceChildren(h('dl',{},[[B(L.length),'ancestors found'],[B(f.deep[q]),'generations back'],[loaded?first:'…','earliest birth year'],[num(Math.round(FACTS.crossed[group()]/10)*10),'or so crossed the Atlantic'],may?[may,'were on the Mayflower']:[3,'were taken captive']].map(([a,b])=>h('div',{},h('dt',{text:a}),h('dd',{text:b})))));
+  const may=[29854,29855,14927,32566,16283,15046,15047,30094,30095].filter(n=>lit(n)&&slot.has(n)).length,old=L.reduce((a,x)=>{const y=yr(x.p.born)||9999;return y<a.y?{y,n:x.n}:a},{y:9999,n:0}),first=old.y,king=maybe(old.n),lands=new Set(L.map(x=>land(x.p)).filter(Boolean));
+  $('nums').replaceChildren(h('dl',{},[[B(L.length),'ancestors found'],[B(f.deep[q]),king?['generations back, ',h('a',{href:'#story-louis',text:'if the king holds up'})]:'generations back'],[loaded?first:'…',king?'earliest birth year, if he does':'earliest birth year'],[num(Math.round(FACTS.crossed[group()]/10)*10),'or so crossed the Atlantic'],may?[may,'were on the Mayflower']:[3,'were taken captive']].map(([a,b])=>h('div',{},h('dt',{text:a}),h('dd',{},b)))));
   const T=allTales(),S=SIDES[side];
   $('famhead').textContent=q?'Four families':'Eight families';$('famsay').textContent=q?'One for each great-grandparent on this side. Tap one to put them at the center of the tree.':'One for each great-grandparent, four on each side. Tap one to put them at the center of the tree.';
   $('pickhead').textContent=q?`You’re on ${S.tab}’s branch`:'Pick your branch';$('picksay').textContent=q?`This is the ${q===3?'Brennan':'Creonte'} half of the tree. The other half is empty until someone fills it in.`:'This one starts with Peg and Joe’s kids. It can start somewhere else in the family instead.';$('pickgo').textContent=q?'Pick a different one':'Pick your branch';
   $('fams').replaceChildren(...Object.keys(FAMS).filter(n=>lit(+n)).map(n=>{n=+n;const x=f.fams[n],t=T.find(t=>t.id===NOTE[n]);
     return h('div',{class:'fam'+(lit(n)?'':' off-side'),css:`--c:${n%2?mix(hue(n),'#ffffff',.26):hue(n)}`},h('button',{type:'button',onclick:()=>go({v:'tree',root:n})},h('b',{text:FAMS[n][0]}),h('i',{text:FAMS[n][1]}),h('strong',{text:loaded?`${num(x.who.size)} ancestors, back to ${x.y}`:'Loading…'})),t?h('a',{href:'#story-'+t.id,text:t.title}):null)}));
   // where everyone was born, split by the four grandparents' lines
-  const c={};for(const {n,p} of f.list){if(p.living||n<4)continue;const l=land(p)||'Not known yet';(c[l]??={4:0,5:0,6:0,7:0})[lineOf(n)]++}
+  const c={};for(const {n,p} of f.list){if(p.living||n<4||maybe(n))continue;const l=land(p)||'Not known yet';(c[l]??={4:0,5:0,6:0,7:0})[lineOf(n)]++}
   const lt=l=>!q||l>>1===q,tot=v=>[4,5,6,7].reduce((a,l)=>a+(lt(l)?v[l]:0),0),rows=Object.entries(c).sort((a,b)=>(a[0]==='Not known yet')-(b[0]==='Not known yet')||tot(b[1])-tot(a[1])),max=Math.max(1,...rows.map(r=>r[1][4]+r[1][5]+r[1][6]+r[1][7]));
   $('wherelead').textContent=group()==='brennan'?'The Stone side is nearly all English, because New England towns wrote everything down. The Brennans run out of paper in Mayo around 1775.':group()==='creonte'?'The Filteau side is nearly all French, because Quebec’s priests wrote everything down. The Creontes only go back as far as the Italian books that have been scanned.':'Mostly French and English, but that’s partly paperwork. Quebec’s priests and New England’s town clerks wrote everything down. Rural Italy and Ireland left a lot less to find.';
   $('bars').replaceChildren(h('div',{class:'keys'},[4,5,6,7].filter(lt).map(l=>h('span',{css:`--c:${COL[l]}`,class:lt(l)?'':'off-side',text:LINES[l]}))),...rows.filter(r=>tot(r[1])).map(([l,v])=>h('div',{class:'bar'},h('span',{text:l}),h('div',{},[4,5,6,7].map(k=>v[k]?h('i',{css:`width:${Math.max(.5,v[k]/max*100)}%;background:${COL[k]};opacity:${lt(k)?1:.13}`}):null)),h('b',{text:num(tot(v))}))));
@@ -1067,7 +1069,7 @@ chart.onkeydown=e=>{const d={ArrowLeft:-5,ArrowRight:5}[e.key];if(d){e.preventDe
 function setMode(m,y){
   stop();M.mode=m;const q=MODES[m];when.min=q.a;when.max=q.b;schedule();M.y=y??(M.t?Math.min(q.b,Math.max(q.a,M.y)):q.a);M.t=timeAt(M.y);when.value=M.y;
   $('mode').replaceChildren(...Object.keys(MODES).map(k=>h('button',{type:'button',role:'radio','aria-checked':String(k===m),text:MODES[k].tab,onclick:()=>setMode(k)})));
-  $('mapnote').textContent=m==='all'?`For most of these people we only know the country, so the dots are scattered around inside it. Someone crosses the ocean here if they were born on one side and their kid was born on the other. ${num(map.unplaced)} people with no known birthplace aren’t shown.`:'These are real towns, from the records. A dot moves in the first year a record puts someone in the new place, so some moves are off by a few years.';
+  $('mapnote').textContent=m==='all'?`For most of these people we only know the country, so the dots are scattered around inside it. Someone crosses the ocean here if they were born on one side and their kid was born on the other. ${num(map.unplaced)} people with no known birthplace aren’t shown. The map starts in 1550, so the line up to Louis VIII isn’t either.`:'These are real towns, from the records. A dot moves in the first year a record puts someone in the new place, so some moves are off by a few years.';
   $('mapsay').textContent=m==='all'?'Every dot is an ancestor. Press play.':'The closest hundred or so, with their real towns. Press play.';
   goTo(0,true);bars();
 }
@@ -1230,10 +1232,10 @@ const swap=next=>{const was=now();path.pop();if(!path.length||!sameStop(now(),ne
 // a person's card opens right where you are; on the tree, the tree moves to them if it has to
 function meet(n){
   const p=now();
-  if(p.v==='tree'||p.v==='home'){const r=p.v==='tree'?root:1;const d=gen(n)-gen(r);return go({v:'tree',root:d>=0&&d<K&&n>>d===r?r:gen(n)<K?1:n>>4,n})}
+  if(p.v==='tree'||p.v==='home'){const r=p.v==='tree'?root:1;const d=gen(n)-gen(r);return go({v:'tree',root:d>=0&&d<K&&below(n,d)===r?r:gen(n)<K?1:below(n,4),n})}
   if(p.v==='map')stop();go({v:p.v,id:p.id,n});
 }
-const toTree=n=>go({v:'tree',root:gen(n)<K?1:n>>4,n});
+const toTree=n=>go({v:'tree',root:gen(n)<K?1:below(n,4),n});
 // closing a card goes back to the page it was opened on, however many people were opened in it
 async function closeCard(){
   if(!await settle())return;const was=now(),up=q=>q.n||q.near||q.find;keep();
@@ -1250,7 +1252,7 @@ function parse(hash){ // '#story-haynes' -> a stop
   if(n&&m[1]!=='map'&&!lit(n)){side=HOME;remember()}
   if(m[1]==='story')return{v:'story',id:m[2]};
   if(m[1]==='map'){const [a,y]=m[2].split('-');return{v:'map',map:{mode:a in MODES?a:'all',y:+y||undefined}}}
-  return m[1]==='tree'?{v:'tree',root:n||1}:n?{v:'tree',root:gen(n)<K?1:n>>4,n}:fresh('tree');
+  return m[1]==='tree'?{v:'tree',root:n||1}:n?{v:'tree',root:gen(n)<K?1:below(n,4),n}:fresh('tree');
 }
 const remember=()=>{try{localStorage.setItem('side',side)}catch{}};
 
